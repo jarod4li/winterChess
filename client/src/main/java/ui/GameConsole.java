@@ -88,60 +88,66 @@ public class GameConsole implements GameHandler{
         System.out.println("Resign - If you want to give up");
         System.out.println("Directions - Highlight legal moves in case you need some help");
     }
+    /** Reads a row (1-8) and column (a-h); returns null and explains if the input is invalid. */
+    private ChessPosition readPosition(String rowPrompt, String colPrompt) {
+        System.out.println(rowPrompt);
+        String row = scanner.nextLine().trim();
+        System.out.println(colPrompt);
+        String column = scanner.nextLine().trim().toLowerCase();
+        int rowValue;
+        try {
+            rowValue = Integer.parseInt(row);
+        } catch (NumberFormatException e) {
+            System.out.println("Invalid input!");
+            return null;
+        }
+        if (column.length() != 1 || column.charAt(0) < 'a' || column.charAt(0) > 'h' || rowValue < 1 || rowValue > 8) {
+            System.out.println("Invalid input!");
+            return null;
+        }
+        return new ChessPosition(rowValue, column.charAt(0) - 'a' + 1);
+    }
+
     private void helperMakeMove(ChessBoard board){
         if (game.getTeamTurn() != null){
-
-            System.out.println("Row: ");
-            String row = scanner.nextLine().toLowerCase();
-            int rowValue = Integer.parseInt(row);
-
-            System.out.println("Column: ");
-            String column = scanner.nextLine().toLowerCase();
-            int colValue = (int) column.charAt(0) - 96;
-
-            ChessPiece piece = board.getPiece(new ChessPosition(rowValue, colValue));
-
-            if(colValue < 1 || colValue > 8 || rowValue < 1 || rowValue > 8) {
-                System.out.println("Invalid input!");
+            ChessPosition from = readPosition("Row: ", "Column: ");
+            if (from == null) {
                 return;
             }
-            else if(piece == null) {
+            ChessPiece piece = board.getPiece(from);
+            if (piece == null) {
                 System.out.println("Square is empty");
                 return;
             }
 
-            System.out.println("New row: ");
-            row = scanner.nextLine().toLowerCase();
-            int newRowVal = Integer.parseInt(row);
-
-            System.out.println("New column: ");
-            column = scanner.nextLine().toLowerCase();
-            int newColVal = (int) column.charAt(0) - 96;
-            if(newColVal < 1 || newColVal > 8 || newRowVal < 1 || newRowVal > 8) {
-                System.out.println("Invalid input!");
+            ChessPosition to = readPosition("New row: ", "New column: ");
+            if (to == null) {
                 return;
             }
-            ChessMove move = new ChessMove(new ChessPosition(rowValue, colValue), new ChessPosition(newRowVal, newColVal), null);
-            Collection<ChessMove> validMoves = game.validMoves(new ChessPosition(rowValue, colValue));
-            if(!validMoves.contains(move)) {
-                System.out.println("Invalid move!");
-            }
-            else if(piece.getPieceType() == ChessPiece.PieceType.PAWN) {
-                if(piece.getTeamColor() == ChessGame.TeamColor.WHITE && newRowVal == 8 || piece.getTeamColor() == ChessGame.TeamColor.BLACK && newRowVal == 1) {
-                    System.out.println("Here are your options: Queen, bishop, knight, rook");
-                    String newPiece = scanner.nextLine().toLowerCase();
-                    switch (newPiece) {
-                        case "queen" ->
-                                move = new ChessMove(new ChessPosition(rowValue, colValue), new ChessPosition(newRowVal, newColVal), ChessPiece.PieceType.QUEEN);
-                        case "bishop" ->
-                                move = new ChessMove(new ChessPosition(rowValue, colValue), new ChessPosition(newRowVal, newColVal), ChessPiece.PieceType.BISHOP);
-                        case "knight" ->
-                                move = new ChessMove(new ChessPosition(rowValue, colValue), new ChessPosition(newRowVal, newColVal), ChessPiece.PieceType.KNIGHT);
-                        case "rook" ->
-                                move = new ChessMove(new ChessPosition(rowValue, colValue), new ChessPosition(newRowVal, newColVal), ChessPiece.PieceType.ROOK);
-                        default -> System.out.println("Not Valid.");
+
+            // Ask for the promotion piece BEFORE validating: a promotion move is only
+            // legal once it names the piece the pawn becomes.
+            ChessPiece.PieceType promotion = null;
+            boolean lastRank = piece.getTeamColor() == ChessGame.TeamColor.WHITE ? to.getRow() == 8 : to.getRow() == 1;
+            if (piece.getPieceType() == ChessPiece.PieceType.PAWN && lastRank) {
+                System.out.println("Here are your options: Queen, bishop, knight, rook");
+                switch (scanner.nextLine().trim().toLowerCase()) {
+                    case "queen" -> promotion = ChessPiece.PieceType.QUEEN;
+                    case "bishop" -> promotion = ChessPiece.PieceType.BISHOP;
+                    case "knight" -> promotion = ChessPiece.PieceType.KNIGHT;
+                    case "rook" -> promotion = ChessPiece.PieceType.ROOK;
+                    default -> {
+                        System.out.println("Not Valid.");
+                        return;
                     }
                 }
+            }
+
+            ChessMove move = new ChessMove(from, to, promotion);
+            Collection<ChessMove> validMoves = game.validMoves(from);
+            if (validMoves == null || !validMoves.contains(move)) {
+                System.out.println("Invalid move!");
+                return;
             }
             ws.makeMove(token, gameID, move);
         }

@@ -24,6 +24,16 @@ As you create your chess application you will move through specific phases of de
 
 Open the project directory in IntelliJ in order to develop, run, and debug your code using an IDE.
 
+## Running the server locally
+
+The server needs a MySQL database. Its connection settings live in `server/src/main/resources/db.properties`, which is git-ignored because it holds your password. Copy the template and fill in your own values:
+
+```bash
+cp starter-code/4-database/resources/db.properties server/src/main/resources/db.properties
+```
+
+Then start MySQL (`brew services start mysql`) and run `mvn -pl server exec:java`.
+
 ## Maven Support
 
 You can use the following commands to build, test, package, and run your code.
