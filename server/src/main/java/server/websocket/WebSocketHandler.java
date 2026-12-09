@@ -127,6 +127,24 @@ public class WebSocketHandler {
                         playerColor = ChessGame.TeamColor.BLACK;
                     }
 
+                    // Validate who is moving BEFORE touching the game, otherwise observers or the
+                    // wrong player could move pieces (and a move giving check would get saved).
+                    if (playerColor == null) {
+                        sendMessage(gameID, new ErrorMessage("Error: Observers cannot make moves."), authToken);
+                        return;
+                    }
+                    if (gameBoard.getTeamTurn() == null) {
+                        sendMessage(gameID, new ErrorMessage("Error: The game is over."), authToken);
+                        return;
+                    }
+                    if (piece == null || piece.getTeamColor() != playerColor) {
+                        sendMessage(gameID, new ErrorMessage("Error: Cannot move that piece."), authToken);
+                        return;
+                    }
+                    if (gameBoard.getTeamTurn() != playerColor) {
+                        sendMessage(gameID, new ErrorMessage("Error: It's not your turn."), authToken);
+                        return;
+                    }
 
                     try {
                         gameBoard.makeMove(move);
@@ -135,14 +153,15 @@ public class WebSocketHandler {
                         return;
                     }
 
-                    if(gameBoard.isInCheck(ChessGame.TeamColor.BLACK) || gameBoard.isInCheck(ChessGame.TeamColor.WHITE)) {
+                    boolean mate = gameBoard.isInCheckmate(ChessGame.TeamColor.BLACK) || gameBoard.isInCheckmate(ChessGame.TeamColor.WHITE);
+                    if(!mate && (gameBoard.isInCheck(ChessGame.TeamColor.BLACK) || gameBoard.isInCheck(ChessGame.TeamColor.WHITE))) {
                         sendMessage(gameID, new Notification("Check!"), authToken);
                         broadcastMessage(gameID, new Notification("Check!"), authToken);
                         GameData updatedGame = new GameData(gameDAO.getGame(gameID).getName(), gameID, gameDAO.getGame(gameID).getWhite(), gameDAO.getGame(gameID).getBlack(), gameBoard);
                         gameDAO.updateGame(gameID, updatedGame);
                     }
 
-                    if(gameBoard.isInCheckmate(ChessGame.TeamColor.BLACK) || gameBoard.isInCheckmate(ChessGame.TeamColor.WHITE)) {
+                    if(mate) {
                         sendMessage(gameID, new Notification("Checkmate!"), authToken);
                         broadcastMessage(gameID, new Notification("Checkmate!"), authToken);
                         gameBoard.setTeamTurn(null);
@@ -167,11 +186,6 @@ public class WebSocketHandler {
                         return;
                     }
 
-
-                    if(piece.getTeamColor() != playerColor) {
-                        sendMessage(gameID, new ErrorMessage("Cannot move that piece."), authToken);
-                        return;
-                    }
 
                     GameData updatedGame = new GameData(gameDAO.getGame(gameID).getName(), gameID, gameDAO.getGame(gameID).getWhite(), gameDAO.getGame(gameID).getBlack(), gameBoard);
                     gameDAO.updateGame(gameID, updatedGame);
@@ -245,14 +259,15 @@ public class WebSocketHandler {
                     }
 
 
-                    gameBoard.setResign(token.getUsername());
                     GameData game = gameDAO.getGame(gameID);
-                    gameDAO.updateGame(gameID, new GameData(game.getName(), gameID, game.getWhite(), game.getBlack(), gameBoard));
-
-                    if (!Objects.equals(gameDAO.getGame(gameID).getWhite(), userName) && !Objects.equals(gameDAO.getGame(gameID).getBlack(), userName)) {
+                    // Check for observers BEFORE saving, otherwise an observer's resign ends the game.
+                    if (!Objects.equals(game.getWhite(), userName) && !Objects.equals(game.getBlack(), userName)) {
                         sendMessage(gameID, new ErrorMessage("You cannot Resign as an Observer."), authToken);
                         return;
                     }
+
+                    gameBoard.setResign(token.getUsername());
+                    gameDAO.updateGame(gameID, new GameData(game.getName(), gameID, game.getWhite(), game.getBlack(), gameBoard));
 
 
                     Notification notification = new Notification(userName + " resigned.");
